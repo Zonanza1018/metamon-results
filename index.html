@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>めたもん即席シート｜6vs6 戦績ダッシュボード</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500 selection:text-white">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 text-lg font-bold shadow-lg shadow-indigo-500/20">
+          🏁
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white sm:text-xl">めたもん即席シート 戦績ビューア</h1>
+          <p class="text-xs text-slate-400">マリオカート 6vs6 チーム＆個人パフォーマンス分析（全158試合）</p>
+        </div>
+      </div>
+
+      <!-- Member Dropdown & Team Summary Pill -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="hidden items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-300 md:flex">
+          <span class="font-medium text-slate-400">チーム通算:</span>
+          <span class="font-bold text-emerald-400">75勝</span>
+          <span class="font-bold text-rose-400">80敗</span>
+          <span class="font-bold text-amber-400">3分</span>
+          <span class="text-slate-400">(勝率 47.47%)</span>
+        </div>
+
+        <label for="memberSelect" class="sr-only">表示対象メンバー</label>
+        <div class="relative">
+          <select id="memberSelect" class="appearance-none rounded-xl border border-indigo-500/50 bg-slate-800 py-2 pl-4 pr-10 text-sm font-bold text-white shadow-sm transition hover:border-indigo-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-indigo-400">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+    <!-- KPI Cards -->
+    <section id="kpiGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 sm:gap-4">
+      <!-- Populated by JS -->
+    </section>
+
+    <!-- Chart Section -->
+    <section class="glass-card rounded-2xl p-4 shadow-xl sm:p-6">
+      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="chartTitle" class="text-base font-bold text-white sm:text-lg">得点推移グラフ</h2>
+          <p class="text-xs text-slate-400">グラフの頂点にカーソル（またはタップ）すると、年月日・対戦相手・勝敗・詳細スコアが表示されます</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Legend -->
+          <div class="flex items-center gap-3 text-xs text-slate-300">
+            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>勝</span>
+            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-rose-400"></span>負</span>
+            <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>分</span>
+          </div>
+
+          <!-- Axis Mode Toggle -->
+          <div class="inline-flex rounded-lg border border-slate-700 bg-slate-900/80 p-0.5 text-xs">
+            <button id="modePlayedBtn" type="button" class="rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white transition">
+              出場試合のみ
+            </button>
+            <button id="modeAllBtn" type="button" class="rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white">
+              全158試合軸
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative h-[320px] w-full sm:h-[380px]">
+        <canvas id="scoreChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Match History Table Section -->
+    <section class="glass-card overflow-hidden rounded-2xl shadow-xl">
+      <div class="flex flex-col gap-3 border-b border-slate-800 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div>
+          <h2 class="text-base font-bold text-white sm:text-lg">対戦履歴一覧</h2>
+          <p id="tableSubtitle" class="text-xs text-slate-400">出場試合と未出場（空欄）の記録を確認できます</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <!-- Participation filter -->
+          <select id="participationFilter" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none">
+            <option value="played">出場試合のみ</option>
+            <option value="all">全試合（未出場含む）</option>
+          </select>
+
+          <!-- Result filter -->
+          <select id="resultFilter" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none">
+            <option value="all">全勝敗</option>
+            <option value="勝">勝のみ</option>
+            <option value="負">負のみ</option>
+            <option value="分">分のみ</option>
+          </select>
+
+          <!-- Sort order -->
+          <select id="sortOrder" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-slate-200 focus:border-indigo-500 focus:outline-none">
+            <option value="desc">新しい順 (No.158 → 1)</option>
+            <option value="asc">古い順 (No.1 → 158)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="max-h-[520px] overflow-auto">
+        <table class="w-full border-collapse text-left text-sm">
+          <thead class="sticky top-0 z-10 bg-slate-900/95 text-xs uppercase text-slate-400 backdrop-blur">
+            <tr>
+              <th class="px-4 py-3 font-semibold">No.</th>
+              <th class="px-4 py-3 font-semibold">年月日・時間</th>
+              <th class="px-4 py-3 font-semibold">対戦相手</th>
+              <th class="px-4 py-3 font-semibold">勝敗</th>
+              <th id="scoreColHeader" class="px-4 py-3 text-right font-semibold">個人得点</th>
+              <th class="px-4 py-3 text-right font-semibold">チーム合計</th>
+              <th class="px-4 py-3 font-semibold">出場メンバー（得点）</th>
+            </tr>
+          </thead>
+          <tbody id="matchTableBody" class="divide-y divide-slate-800/80">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const RAW_DATA = {"summary": {"wins": 75, "losses": 80, "draws": 3, "winRate": "47.47%", "totalMatches": 158}, "members": ["わみ", "るみなす", "かたな", "まだら", "ぞの", "いっぷ", "えな", "みしゅ", "もえ", "しりうす"], "memberStats": [{"name": "わみ", "avgScore": 117.6, "matches": 150, "highScore": 162, "lowScore": 80, "winRate": "47.3%", "wins": 71, "losses": 76, "draws": 3}, {"name": "るみなす", "avgScore": 108.1, "matches": 61, "highScore": 142, "lowScore": 70, "winRate": "59.0%", "wins": 36, "losses": 24, "draws": 1}, {"name": "かたな", "avgScore": 90.2, "matches": 108, "highScore": 147, "lowScore": 41, "winRate": "46.3%", "wins": 50, "losses": 55, "draws": 3}, {"name": "まだら", "avgScore": 81.1, "matches": 132, "highScore": 121, "lowScore": 41, "winRate": "47.7%", "wins": 63, "losses": 66, "draws": 3}, {"name": "ぞの", "avgScore": 74.7, "matches": 153, "highScore": 110, "lowScore": 44, "winRate": "47.1%", "wins": 72, "losses": 78, "draws": 3}, {"name": "いっぷ", "avgScore": 64.5, "matches": 49, "highScore": 95, "lowScore": 37, "winRate": "46.9%", "wins": 23, "losses": 25, "draws": 1}, {"name": "えな", "avgScore": 63.5, "matches": 74, "highScore": 95, "lowScore": 38, "winRate": "40.5%", "wins": 30, "losses": 44, "draws": 0}, {"name": "みしゅ", "avgScore": 52.1, "matches": 137, "highScore": 77, "lowScore": 28, "winRate": "46.0%", "wins": 63, "losses": 71, "draws": 3}, {"name": "もえ", "avgScore": 39.6, "matches": 5, "highScore": 51, "lowScore": 33, "winRate": "0.0%", "wins": 0, "losses": 5, "draws": 0}, {"name": "しりうす", "avgScore": 80.0, "matches": 79, "highScore": 118, "lowScore": 52, "winRate": "53.2%", "wins": 42, "losses": 36, "draws": 1}], "matches": [{"id": 1, "date": "1/18", "time": "23", "opponent": "EME", "result": "勝", "total": 546, "scores": {"わみ": 116, "るみなす": 124, "かたな": 87, "まだら": 101, "えな": 63, "みしゅ": 55}, "fullDate": "2025/1/18"}, {"id": 2, "date": "1/20", "time": "22", "opponent": "Rec", "result": "負", "total": 479, "scores": {"わみ": 100, "るみなす": 96, "まだら": 79, "ぞの": 86, "えな": 67, "みしゅ": 51}, "fullDate": "2025/1/20"}, {"id": 3, "date": "1/20", "time": "23", "opponent": "Fate", "result": "勝", "total": 547, "scores": {"わみ": 117, "かたな": 105, "まだら": 105, "ぞの": 96, "いっぷ": 69, "みしゅ": 55}, "fullDate": "2025/1/20"}, {"id": 4, "date": "1/21", "time": "24", "opponent": "LDC", "result": "勝", "total": 499, "scores": {"わみ": 123, "かたな": 92, "まだら": 83, "ぞの": 77, "いっぷ": 57, "みしゅ": 67}, "fullDate": "2025/1/21"}, {"id": 5, "date": "1/22", "time": "22", "opponent": "Gyof", "result": "勝", "total": 499, "scores": {"わみ": 113, "かたな": 86, "まだら": 95, "ぞの": 67, "いっぷ": 73, "みしゅ": 65}, "fullDate": "2025/1/22"}, {"id": 6, "date": "1/23", "time": "23", "opponent": "TKW", "result": "負", "total": 448, "scores": {"わみ": 83, "るみなす": 107, "かたな": 59, "まだら": 86, "ぞの": 57, "みしゅ": 56}, "fullDate": "2025/1/23"}, {"id": 7, "date": "1/23", "time": "24", "opponent": "PMB", "result": "勝", "total": 517, "scores": {"わみ": 117, "かたな": 106, "まだら": 90, "ぞの": 70, "いっぷ": 95, "みしゅ": 39}, "fullDate": "2025/1/23"}, {"id": 8, "date": "1/24", "time": "22", "opponent": "a", "result": "勝", "total": 540, "scores": {"わみ": 113, "るみなす": 99, "かたな": 119, "まだら": 64, "ぞの": 78, "いっぷ": 67}, "fullDate": "2025/1/24"}, {"id": 9, "date": "1/24", "time": "23", "opponent": "a", "result": "勝", "total": 506, "scores": {"わみ": 97, "るみなす": 118, "かたな": 106, "まだら": 51, "ぞの": 70, "いっぷ": 64}, "fullDate": "2025/1/24"}, {"id": 10, "date": "1/24", "time": "24", "opponent": "DEL", "result": "負", "total": 455, "scores": {"わみ": 116, "かたな": 98, "まだら": 78, "ぞの": 65, "いっぷ": 67, "みしゅ": 31}, "fullDate": "2025/1/24"}, {"id": 11, "date": "1/24", "time": "25", "opponent": "即席", "result": "勝", "total": 542, "scores": {"わみ": 137, "るみなす": 113, "かたな": 73, "まだら": 85, "ぞの": 93, "みしゅ": 41}, "fullDate": "2025/1/24"}, {"id": 12, "date": "1/25", "time": "25", "opponent": "Omg", "result": "負", "total": 458, "scores": {"わみ": 122, "るみなす": 113, "かたな": 62, "まだら": 57, "ぞの": 59, "みしゅ": 45}, "fullDate": "2025/1/25"}, {"id": 13, "date": "1/25", "time": "26", "opponent": "Kn", "result": "勝", "total": 521, "scores": {"わみ": 119, "るみなす": 94, "かたな": 98, "まだら": 92, "ぞの": 76, "みしゅ": 42}, "fullDate": "2025/1/25"}, {"id": 14, "date": "1/26", "time": "22", "opponent": "Yu", "result": "勝", "total": 509, "scores": {"わみ": 144, "るみなす": 84, "まだら": 87, "ぞの": 85, "いっぷ": 62, "みしゅ": 47}, "fullDate": "2025/1/26"}, {"id": 15, "date": "1/26", "time": "23", "opponent": "alba", "result": "負", "total": 480, "scores": {"わみ": 83, "かたな": 106, "まだら": 93, "ぞの": 61, "いっぷ": 76, "みしゅ": 61}, "fullDate": "2025/1/26"}, {"id": 16, "date": "1/27", "time": "22", "opponent": "Sparkle", "result": "負", "total": 434, "scores": {"わみ": 127, "まだら": 55, "ぞの": 85, "えな": 65, "みしゅ": 51, "もえ": 51}, "fullDate": "2025/1/27"}, {"id": 17, "date": "1/27", "time": "23", "opponent": "Sparkle", "result": "負", "total": 487, "scores": {"わみ": 137, "まだら": 82, "ぞの": 110, "いっぷ": 65, "みしゅ": 54, "もえ": 39}, "fullDate": "2025/1/27"}, {"id": 18, "date": "1/28", "time": "23", "opponent": "violet", "result": "負", "total": 481, "scores": {"わみ": 142, "かたな": 108, "ぞの": 66, "いっぷ": 68, "みしゅ": 62, "もえ": 35}, "fullDate": "2025/1/28"}, {"id": 19, "date": "2/1", "time": "13", "opponent": "SQ", "result": "勝", "total": 522, "scores": {"わみ": 105, "ぞの": 77, "いっぷ": 75, "えな": 91, "みしゅ": 59, "しりうす": 115}, "fullDate": "2025/2/1"}, {"id": 20, "date": "2/2", "time": "21", "opponent": "Saz", "result": "負", "total": 460, "scores": {"わみ": 126, "かたな": 87, "まだら": 74, "ぞの": 64, "えな": 44, "しりうす": 65}, "fullDate": "2025/2/2"}, {"id": 21, "date": "2/2", "time": "22", "opponent": "即席", "result": "勝", "total": 508, "scores": {"わみ": 113, "かたな": 110, "まだら": 99, "ぞの": 67, "いっぷ": 73, "みしゅ": 46}, "fullDate": "2025/2/2"}, {"id": 22, "date": "2/4", "time": "24", "opponent": "ASW", "result": "負", "total": 491, "scores": {"わみ": 113, "かたな": 101, "まだら": 99, "ぞの": 91, "いっぷ": 54, "もえ": 33}, "fullDate": "2025/2/4"}, {"id": 23, "date": "2/5", "time": "24", "opponent": "Bi", "result": "負", "total": 450, "scores": {"わみ": 80, "るみなす": 92, "かたな": 59, "まだら": 86, "ぞの": 87, "みしゅ": 46}, "fullDate": "2025/2/5"}, {"id": 24, "date": "2/5", "time": "25", "opponent": "KP", "result": "勝", "total": 606, "scores": {"わみ": 150, "るみなす": 112, "かたな": 93, "まだら": 97, "ぞの": 84, "みしゅ": 70}, "fullDate": "2025/2/5"}, {"id": 25, "date": "2/6", "time": "23", "opponent": "DEL", "result": "負", "total": 464, "scores": {"わみ": 115, "かたな": 96, "まだら": 64, "ぞの": 88, "いっぷ": 53, "みしゅ": 48}, "fullDate": "2025/2/6"}, {"id": 26, "date": "2/6", "time": "24", "opponent": "twf", "result": "勝", "total": 531, "scores": {"わみ": 127, "かたな": 122, "まだら": 81, "ぞの": 76, "いっぷ": 67, "みしゅ": 58}, "fullDate": "2025/2/6"}, {"id": 27, "date": "2/8", "time": "13", "opponent": "SQ", "result": "勝", "total": 544, "scores": {"わみ": 162, "るみなす": 96, "ぞの": 85, "いっぷ": 65, "みしゅ": 65, "しりうす": 71}, "fullDate": "2025/2/8"}, {"id": 28, "date": "2/9", "time": "21", "opponent": "Pizz", "result": "勝", "total": 513, "scores": {"わみ": 107, "るみなす": 110, "ぞの": 88, "みしゅ": 59, "しりうす": 96, "えな": 53}, "fullDate": "2025/2/9"}, {"id": 29, "date": "2/11", "time": "22", "opponent": "Bu", "result": "負", "total": 477, "scores": {"わみ": 145, "るみなす": 97, "ぞの": 77, "いっぷ": 62, "えな": 54, "みしゅ": 42}, "fullDate": "2025/2/11"}, {"id": 30, "date": "2/13", "time": "23", "opponent": "Peach", "result": "勝", "total": 503, "scores": {"わみ": 125, "かたな": 66, "まだら": 95, "ぞの": 87, "えな": 75, "みしゅ": 55}, "fullDate": "2025/2/13"}, {"id": 31, "date": "2/13", "time": "24", "opponent": "hrs", "result": "負", "total": 471, "scores": {"わみ": 119, "かたな": 93, "まだら": 81, "ぞの": 59, "えな": 69, "みしゅ": 50}, "fullDate": "2025/2/13"}, {"id": 32, "date": "2/16", "time": "22", "opponent": "Reconstruct", "result": "負", "total": 454, "scores": {"わみ": 130, "まだら": 61, "ぞの": 86, "いっぷ": 58, "えな": 71, "みしゅ": 48}, "fullDate": "2025/2/16"}, {"id": 33, "date": "2/16", "time": "23", "opponent": "Ver", "result": "勝", "total": 514, "scores": {"わみ": 121, "かたな": 121, "まだら": 73, "ぞの": 90, "えな": 58, "みしゅ": 51}, "fullDate": "2025/2/16"}, {"id": 34, "date": "2/16", "time": "24", "opponent": "KT", "result": "負", "total": 486, "scores": {"わみ": 120, "かたな": 99, "ぞの": 73, "えな": 51, "みしゅ": 54, "しりうす": 89}, "fullDate": "2025/2/16"}, {"id": 35, "date": "2/17", "time": "22", "opponent": "KT", "result": "負", "total": 462, "scores": {"かたな": 87, "まだら": 89, "ぞの": 80, "えな": 71, "みしゅ": 53, "しりうす": 82}, "fullDate": "2025/2/17"}, {"id": 36, "date": "2/17", "time": "24", "opponent": "ぽてち", "result": "勝", "total": 547, "scores": {"わみ": 130, "るみなす": 128, "かたな": 75, "まだら": 108, "ぞの": 72, "みしゅ": 34}, "fullDate": "2025/2/17"}, {"id": 37, "date": "2/18", "time": "23", "opponent": "SQ", "result": "勝", "total": 519, "scores": {"わみ": 115, "かたな": 90, "まだら": 92, "ぞの": 91, "みしゅ": 51, "しりうす": 80}, "fullDate": "2025/2/18"}, {"id": 38, "date": "2/18", "time": "24", "opponent": "a", "result": "勝", "total": 527, "scores": {"わみ": 138, "かたな": 93, "まだら": 93, "ぞの": 74, "みしゅ": 47, "しりうす": 82}, "fullDate": "2025/2/18"}, {"id": 39, "date": "2/19", "time": "23", "opponent": "OtM", "result": "負", "total": 488, "scores": {"かたな": 116, "まだら": 90, "ぞの": 63, "みしゅ": 48, "しりうす": 79, "るみなす": 92}, "fullDate": "2025/2/19"}, {"id": 40, "date": "2/21", "time": "22", "opponent": "LIRA", "result": "負", "total": 473, "scores": {"わみ": 130, "るみなす": 91, "かたな": 81, "まだら": 74, "いっぷ": 54, "えな": 43}, "fullDate": "2025/2/21"}, {"id": 41, "date": "2/21", "time": "23", "opponent": "Trinity", "result": "勝", "total": 496, "scores": {"わみ": 101, "かたな": 87, "まだら": 81, "いっぷ": 83, "えな": 81, "しりうす": 63}, "fullDate": "2025/2/21"}, {"id": 42, "date": "2/21", "time": "24", "opponent": "NGT", "result": "勝", "total": 522, "scores": {"わみ": 116, "かたな": 114, "まだら": 88, "いっぷ": 71, "えな": 56, "しりうす": 77}, "fullDate": "2025/2/21"}, {"id": 43, "date": "2/21", "time": "25", "opponent": "ZO", "result": "負", "total": 472, "scores": {"わみ": 106, "かたな": 101, "まだら": 93, "えな": 46, "みしゅ": 50, "しりうす": 76}, "fullDate": "2025/2/21"}, {"id": 44, "date": "2/22", "time": "25", "opponent": "ENJ", "result": "負", "total": 444, "scores": {"わみ": 87, "かたな": 93, "まだら": 88, "ぞの": 63, "えな": 63, "みしゅ": 50}, "fullDate": "2025/2/22"}, {"id": 45, "date": "2/24", "time": "22", "opponent": "Fate", "result": "勝", "total": 559, "scores": {"わみ": 130, "るみなす": 111, "まだら": 83, "ぞの": 100, "えな": 64, "しりうす": 71}, "fullDate": "2025/2/24"}, {"id": 46, "date": "2/24", "time": "23", "opponent": "まめ", "result": "勝", "total": 522, "scores": {"わみ": 126, "るみなす": 128, "かたな": 77, "まだら": 62, "ぞの": 76, "みしゅ": 53}, "fullDate": "2025/2/24"}, {"id": 47, "date": "2/24", "time": "24", "opponent": "Cue", "result": "負", "total": 501, "scores": {"わみ": 106, "るみなす": 103, "かたな": 108, "まだら": 59, "ぞの": 82, "みしゅ": 43}, "fullDate": "2025/2/24"}, {"id": 48, "date": "2/25", "time": "23", "opponent": "episode", "result": "負", "total": 495, "scores": {"わみ": 118, "かたな": 114, "まだら": 80, "ぞの": 66, "みしゅ": 41, "しりうす": 76}, "fullDate": "2025/2/25"}, {"id": 49, "date": "2/25", "time": "24", "opponent": "NRK", "result": "勝", "total": 451, "scores": {"わみ": 101, "かたな": 98, "まだら": 82, "ぞの": 65, "みしゅ": 53, "しりうす": 52}, "fullDate": "2025/2/25"}, {"id": 50, "date": "2/26", "time": "23", "opponent": "ITF", "result": "勝", "total": 470, "scores": {"わみ": 89, "るみなす": 103, "かたな": 99, "まだら": 52, "ぞの": 75, "みしゅ": 52}, "fullDate": "2025/2/26"}, {"id": 51, "date": "2/26", "time": "24", "opponent": "Kn", "result": "勝", "total": 467, "scores": {"わみ": 107, "かたな": 103, "まだら": 65, "ぞの": 87, "いっぷ": 48, "みしゅ": 57}, "fullDate": "2025/2/26"}, {"id": 52, "date": "3/1", "time": "24", "opponent": "TKD", "result": "勝", "total": 491, "scores": {"わみ": 132, "かたな": 92, "ぞの": 87, "みしゅ": 35, "しりうす": 71, "えな": 74}, "fullDate": "2025/3/1"}, {"id": 53, "date": "3/1", "time": "25", "opponent": "HRS", "result": "負", "total": 455, "scores": {"わみ": 118, "かたな": 107, "ぞの": 55, "えな": 62, "みしゅ": 40, "しりうす": 73}, "fullDate": "2025/3/1"}, {"id": 54, "date": "3/5", "time": "22", "opponent": "EBF", "result": "負", "total": 570, "scores": {"かたな": 147, "まだら": 104, "ぞの": 71, "えな": 95, "みしゅ": 68, "しりうす": 85}, "fullDate": "2025/3/5"}, {"id": 55, "date": "3/5", "time": "23", "opponent": "Trinity", "result": "負", "total": 494, "scores": {"わみ": 125, "かたな": 90, "ぞの": 74, "いっぷ": 76, "えな": 49, "しりうす": 80}, "fullDate": "2025/3/5"}, {"id": 56, "date": "3/5", "time": "24", "opponent": "TKD", "result": "負", "total": 555, "scores": {"わみ": 150, "かたな": 94, "まだら": 90, "ぞの": 92, "いっぷ": 63, "みしゅ": 66}, "fullDate": "2025/3/5"}, {"id": 57, "date": "3/6", "time": "23", "opponent": "Alba", "result": "負", "total": 465, "scores": {"わみ": 100, "かたな": 82, "まだら": 82, "ぞの": 44, "しりうす": 85, "みしゅ": 72}, "fullDate": "2025/3/6"}, {"id": 58, "date": "3/6", "time": "24", "opponent": "KP", "result": "勝", "total": 507, "scores": {"わみ": 113, "かたな": 98, "まだら": 94, "ぞの": 84, "みしゅ": 35, "しりうす": 83}, "fullDate": "2025/3/6"}, {"id": 59, "date": "3/13", "time": "23", "opponent": "Ver", "result": "勝", "total": 528, "scores": {"わみ": 144, "まだら": 86, "ぞの": 59, "えな": 84, "みしゅ": 63, "しりうす": 92}, "fullDate": "2025/3/13"}, {"id": 60, "date": "3/13", "time": "24", "opponent": "ASW", "result": "勝", "total": 483, "scores": {"わみ": 109, "まだら": 72, "ぞの": 89, "いっぷ": 88, "みしゅ": 47, "しりうす": 78}, "fullDate": "2025/3/13"}, {"id": 61, "date": "3/14", "time": "23", "opponent": "SQ", "result": "負", "total": 495, "scores": {"かたな": 89, "まだら": 103, "ぞの": 68, "いっぷ": 53, "みしゅ": 64, "しりうす": 118}, "fullDate": "2025/3/14"}, {"id": 62, "date": "3/14", "time": "24", "opponent": "feat", "result": "勝", "total": 491, "scores": {"わみ": 121, "かたな": 100, "まだら": 103, "ぞの": 61, "いっぷ": 62, "みしゅ": 44}, "fullDate": "2025/3/14"}, {"id": 63, "date": "3/15", "time": "22", "opponent": "1VX", "result": "勝", "total": 474, "scores": {"わみ": 127, "まだら": 96, "ぞの": 65, "いっぷ": 59, "えな": 55, "しりうす": 72}, "fullDate": "2025/3/15"}, {"id": 64, "date": "3/15", "time": "23", "opponent": "MCF", "result": "負", "total": 459, "scores": {"わみ": 121, "かたな": 74, "ぞの": 63, "いっぷ": 69, "えな": 61, "しりうす": 71}, "fullDate": "2025/3/15"}, {"id": 65, "date": "3/15", "time": "24", "opponent": "aristole", "result": "勝", "total": 519, "scores": {"わみ": 103, "かたな": 121, "まだら": 105, "ぞの": 82, "えな": 62, "みしゅ": 46}, "fullDate": "2025/3/15"}, {"id": 66, "date": "3/18", "time": "23", "opponent": "episode", "result": "負", "total": 496, "scores": {"わみ": 102, "かたな": 105, "ぞの": 91, "いっぷ": 66, "みしゅ": 61, "しりうす": 71}, "fullDate": "2025/3/18"}, {"id": 67, "date": "3/23", "time": "22", "opponent": "dot", "result": "負", "total": 472, "scores": {"わみ": 111, "かたな": 87, "ぞの": 72, "えな": 66, "みしゅ": 38, "しりうす": 66}, "fullDate": "2025/3/23"}, {"id": 68, "date": "3/23", "time": "23", "opponent": "Alba", "result": "負", "total": 504, "scores": {"わみ": 118, "ぞの": 70, "えな": 66, "みしゅ": 56, "しりうす": 78, "るみなす": 98}, "fullDate": "2025/3/23"}, {"id": 69, "date": "3/24", "time": "24", "opponent": "VI", "result": "勝", "total": 484, "scores": {"わみ": 110, "るみなす": 116, "まだら": 51, "ぞの": 80, "みしゅ": 50, "しりうす": 82}, "fullDate": "2025/3/24"}, {"id": 70, "date": "3/28", "time": "23", "opponent": "VC", "result": "勝", "total": 483, "scores": {"るみなす": 111, "まだら": 87, "ぞの": 107, "みしゅ": 54, "しりうす": 54, "えな": 90}, "fullDate": "2025/3/28"}, {"id": 71, "date": "3/28", "time": "22", "opponent": "AiY", "result": "負", "total": 462, "scores": {"わみ": 124, "るみなす": 115, "まだら": 65, "ぞの": 65, "みしゅ": 41, "しりうす": 80}, "fullDate": "2025/3/28"}, {"id": 72, "date": "3/29", "time": "23", "opponent": "Clarus", "result": "勝", "total": 477, "scores": {"わみ": 115, "るみなす": 87, "まだら": 100, "ぞの": 75, "みしゅ": 50, "しりうす": 55}, "fullDate": "2025/3/29"}, {"id": 73, "date": "3/29", "time": "24", "opponent": "ataraxia", "result": "負", "total": 582, "scores": {"わみ": 146, "かたな": 82, "まだら": 94, "ぞの": 87, "みしゅ": 51, "しりうす": 96}, "fullDate": "2025/3/29"}, {"id": 74, "date": "3/29", "time": "23", "opponent": "ぽてち", "result": "負", "total": 500, "scores": {"わみ": 133, "かたな": 108, "まだら": 85, "ぞの": 65, "みしゅ": 50, "しりうす": 77}, "fullDate": "2025/3/29"}, {"id": 75, "date": "3/30", "time": "24", "opponent": "HRS", "result": "負", "total": 488, "scores": {"わみ": 126, "まだら": 67, "ぞの": 63, "みしゅ": 51, "しりうす": 118, "えな": 63}, "fullDate": "2025/3/30"}, {"id": 76, "date": "3/30", "time": "22", "opponent": "SQ", "result": "負", "total": 472, "scores": {"わみ": 121, "まだら": 99, "ぞの": 76, "みしゅ": 53, "しりうす": 67, "えな": 56}, "fullDate": "2025/3/30"}, {"id": 77, "date": "3/31", "time": "23", "opponent": "plu", "result": "勝", "total": 465, "scores": {"わみ": 111, "かたな": 98, "まだら": 72, "ぞの": 63, "みしゅ": 40, "しりうす": 81}, "fullDate": "2025/3/31"}, {"id": 78, "date": "3/31", "time": "24", "opponent": "KNM", "result": "勝", "total": 512, "scores": {"わみ": 128, "かたな": 116, "まだら": 80, "ぞの": 74, "みしゅ": 54, "しりうす": 60}, "fullDate": "2025/3/31"}, {"id": 79, "date": "4/2", "time": "23", "opponent": "PMB", "result": "負", "total": 427, "scores": {"わみ": 132, "かたな": 58, "ぞの": 61, "みしゅ": 61, "しりうす": 75, "もえ": 40}, "fullDate": "2025/4/2"}, {"id": 80, "date": "4/4", "time": "24", "opponent": "BRM", "result": "負", "total": 515, "scores": {"わみ": 118, "かたな": 88, "まだら": 121, "ぞの": 60, "みしゅ": 43, "しりうす": 79}, "fullDate": "2025/4/4"}, {"id": 81, "date": "4/5", "time": "23", "opponent": "Luminous", "result": "負", "total": 595, "scores": {"わみ": 127, "かたな": 94, "まだら": 79, "ぞの": 73, "みしゅ": 63, "しりうす": 99}, "fullDate": "2025/4/5"}, {"id": 82, "date": "4/6", "time": "24", "opponent": "JET", "result": "勝", "total": 503, "scores": {"わみ": 120, "かたな": 95, "まだら": 91, "ぞの": 73, "みしゅ": 37, "しりうす": 79}, "fullDate": "2025/4/6"}, {"id": 83, "date": "4/7", "time": "23", "opponent": "Mon", "result": "負", "total": 462, "scores": {"わみ": 124, "るみなす": 127, "まだら": 84, "ぞの": 55, "みしゅ": 52, "しりうす": 78}, "fullDate": "2025/4/7"}, {"id": 84, "date": "4/7", "time": "22", "opponent": "Ver", "result": "勝", "total": 514, "scores": {"わみ": 127, "るみなす": 117, "まだら": 80, "ぞの": 86, "みしゅ": 59, "しりうす": 66}, "fullDate": "2025/4/7"}, {"id": 85, "date": "4/8", "time": "24", "opponent": "EHW", "result": "勝", "total": 476, "scores": {"わみ": 125, "まだら": 69, "ぞの": 65, "いっぷ": 61, "みしゅ": 64, "しりうす": 99}, "fullDate": "2025/4/8"}, {"id": 86, "date": "4/10", "time": "24", "opponent": "アイアン", "result": "勝", "total": 544, "scores": {"わみ": 123, "かたな": 109, "ぞの": 74, "いっぷ": 80, "しりうす": 73, "えな": 76}, "fullDate": "2025/4/10"}, {"id": 87, "date": "4/16", "time": "22", "opponent": "Mut", "result": "負", "total": 422, "scores": {"わみ": 104, "まだら": 75, "ぞの": 63, "えな": 70, "みしゅ": 54, "しりうす": 77}, "fullDate": "2025/4/16"}, {"id": 88, "date": "4/24", "time": "23", "opponent": "dut", "result": "勝", "total": 498, "scores": {"わみ": 95, "かたな": 89, "まだら": 75, "ぞの": 67, "えな": 59, "みしゅ": 66}, "fullDate": "2025/4/24"}, {"id": 89, "date": "5/2", "time": "23", "opponent": "PF", "result": "負", "total": 444, "scores": {"わみ": 111, "まだら": 96, "ぞの": 69, "いっぷ": 69, "みしゅ": 51, "しりうす": 93}, "fullDate": "2025/5/2"}, {"id": 90, "date": "5/2", "time": "24", "opponent": "HU", "result": "勝", "total": 509, "scores": {"わみ": 112, "るみなす": 106, "まだら": 98, "ぞの": 104, "みしゅ": 56, "しりうす": 65}, "fullDate": "2025/5/2"}, {"id": 91, "date": "5/3", "time": "22", "opponent": "SQ", "result": "負", "total": 517, "scores": {"わみ": 115, "かたな": 90, "ぞの": 68, "いっぷ": 59, "みしゅ": 62, "しりうす": 91}, "fullDate": "2025/5/3"}, {"id": 92, "date": "5/4", "time": "23", "opponent": "PAD", "result": "勝", "total": 471, "scores": {"わみ": 117, "るみなす": 96, "かたな": 63, "まだら": 58, "いっぷ": 53, "しりうす": 66}, "fullDate": "2025/5/4"}, {"id": 93, "date": "5/9", "time": "23", "opponent": "Rec", "result": "負", "total": 458, "scores": {"わみ": 90, "かたな": 107, "まだら": 90, "ぞの": 95, "えな": 53, "しりうす": 102}, "fullDate": "2025/5/9"}, {"id": 94, "date": "5/9", "time": "24", "opponent": "dot", "result": "勝", "total": 500, "scores": {"わみ": 138, "かたな": 87, "まだら": 79, "ぞの": 92, "いっぷ": 57, "みしゅ": 50}, "fullDate": "2025/5/9"}, {"id": 95, "date": "5/10", "time": "11", "opponent": "violet", "result": "勝", "total": 418, "scores": {"わみ": 88, "かたな": 85, "まだら": 92, "ぞの": 57, "えな": 75, "みしゅ": 33}, "fullDate": "2025/5/10"}, {"id": 96, "date": "5/11", "time": "23", "opponent": "Syn", "result": "負", "total": 496, "scores": {"わみ": 126, "かたな": 104, "まだら": 94, "ぞの": 61, "えな": 55, "みしゅ": 51}, "fullDate": "2025/5/11"}, {"id": 97, "date": "5/11", "time": "25", "opponent": "TWF", "result": "負", "total": 528, "scores": {"わみ": 138, "かたな": 85, "まだら": 87, "ぞの": 89, "いっぷ": 50, "みしゅ": 58}, "fullDate": "2025/5/11"}, {"id": 98, "date": "5/12", "time": "26", "opponent": "ありゅ", "result": "勝", "total": 558, "scores": {"わみ": 145, "るみなす": 124, "まだら": 83, "ぞの": 84, "えな": 51, "みしゅ": 53}, "fullDate": "2025/5/12"}, {"id": 99, "date": "5/13", "time": "25", "opponent": "violet", "result": "負", "total": 574, "scores": {"わみ": 151, "るみなす": 109, "かたな": 99, "まだら": 113, "ぞの": 88, "しりうす": 94}, "fullDate": "2025/5/13"}, {"id": 100, "date": "5/14", "time": "21", "opponent": "ILY", "result": "勝", "total": 526, "scores": {"わみ": 118, "かたな": 85, "まだら": 106, "ぞの": 69, "いっぷ": 81, "しりうす": 67}, "fullDate": "2025/5/14"}, {"id": 101, "date": "5/16", "time": "22", "opponent": "Lf", "result": "勝", "total": 461, "scores": {"わみ": 100, "るみなす": 124, "まだら": 82, "ぞの": 81, "いっぷ": 62, "えな": 69}, "fullDate": "2025/5/16"}, {"id": 102, "date": "5/17", "time": "23", "opponent": "aiw", "result": "勝", "total": 464, "scores": {"わみ": 115, "かたな": 88, "まだら": 82, "ぞの": 68, "いっぷ": 65, "しりうす": 103}, "fullDate": "2025/5/17"}, {"id": 103, "date": "5/18", "time": "24", "opponent": "plu", "result": "勝", "total": 532, "scores": {"わみ": 118, "るみなす": 114, "かたな": 93, "まだら": 90, "ぞの": 70, "いっぷ": 50}, "fullDate": "2025/5/18"}, {"id": 104, "date": "5/18", "time": "22", "opponent": "OKJ", "result": "勝", "total": 514, "scores": {"わみ": 131, "かたな": 93, "まだら": 83, "ぞの": 55, "いっぷ": 67, "みしゅ": 40}, "fullDate": "2025/5/18"}, {"id": 105, "date": "5/19", "time": "25", "opponent": "Rec", "result": "負", "total": 469, "scores": {"るみなす": 142, "かたな": 77, "ぞの": 84, "みしゅ": 38, "しりうす": 113, "えな": 59}, "fullDate": "2025/5/19"}, {"id": 106, "date": "5/22", "time": "25", "opponent": "ID", "result": "負", "total": 499, "scores": {"わみ": 109, "るみなす": 70, "かたな": 63, "まだら": 77, "ぞの": 84, "えな": 65}, "fullDate": "2025/5/22"}, {"id": 107, "date": "5/25", "time": "23", "opponent": "SdC", "result": "勝", "total": 461, "scores": {"わみ": 108, "かたな": 83, "まだら": 60, "ぞの": 60, "みしゅ": 45, "しりうす": 65}, "fullDate": "2025/5/25"}, {"id": 108, "date": "5/25", "time": "24", "opponent": "Scabble", "result": "勝", "total": 478, "scores": {"わみ": 109, "るみなす": 97, "かたな": 90, "まだら": 41, "ぞの": 69, "えな": 72}, "fullDate": "2025/5/25"}, {"id": 109, "date": "5/25", "time": "23", "opponent": "即席", "result": "負", "total": 404, "scores": {"わみ": 121, "かたな": 75, "まだら": 94, "ぞの": 53, "いっぷ": 37, "みしゅ": 77}, "fullDate": "2025/5/25"}, {"id": 110, "date": "5/31", "time": "24", "opponent": "OO", "result": "勝", "total": 492, "scores": {"わみ": 116, "るみなす": 112, "かたな": 75, "まだら": 83, "ぞの": 62, "いっぷ": 47}, "fullDate": "2025/5/31"}, {"id": 111, "date": "5/31", "time": "21", "opponent": "FJI", "result": "負", "total": 458, "scores": {"わみ": 92, "かたな": 102, "ぞの": 78, "いっぷ": 61, "えな": 66, "みしゅ": 28}, "fullDate": "2025/5/31"}, {"id": 112, "date": "6/2", "time": "23", "opponent": "FJI", "result": "負", "total": 440, "scores": {"わみ": 111, "かたな": 77, "まだら": 66, "ぞの": 79, "えな": 62, "しりうす": 79}, "fullDate": "2025/6/2"}, {"id": 113, "date": "6/4", "time": "24", "opponent": "アフロ", "result": "負", "total": 473, "scores": {"わみ": 123, "るみなす": 90, "かたな": 108, "ぞの": 66, "みしゅ": 68, "えな": 64}, "fullDate": "2025/6/4"}, {"id": 114, "date": "6/9", "time": "24", "opponent": "SQ", "result": "分", "total": 533, "scores": {"わみ": 133, "るみなす": 105, "かたな": 93, "まだら": 76, "ぞの": 82, "えな": 50}, "fullDate": "2025/6/9"}, {"id": 115, "date": "6/15", "time": "25", "opponent": "即席", "result": "負", "total": 433, "scores": {"わみ": 113, "るみなす": 115, "かたな": 88, "まだら": 75, "ぞの": 62, "みしゅ": 52}, "fullDate": "2025/6/15"}, {"id": 116, "date": "6/24", "time": "22", "opponent": "HRS", "result": "負", "total": 504, "scores": {"わみ": 110, "かたな": 81, "まだら": 71, "ぞの": 51, "いっぷ": 73, "しりうす": 86}, "fullDate": "2025/6/24"}, {"id": 117, "date": "6/25", "time": "23", "opponent": "Yu", "result": "負", "total": 451, "scores": {"わみ": 125, "かたな": 54, "ぞの": 77, "えな": 65, "みしゅ": 60, "しりうす": 88}, "fullDate": "2025/6/25"}, {"id": 118, "date": "7/2", "time": "21", "opponent": "MIL", "result": "勝", "total": 475, "scores": {"わみ": 123, "るみなす": 94, "かたな": 95, "まだら": 79, "ぞの": 64, "みしゅ": 50}, "fullDate": "2025/7/2"}, {"id": 119, "date": "7/3", "time": "23", "opponent": "Reconstruct", "result": "負", "total": 472, "scores": {"わみ": 125, "るみなす": 84, "まだら": 96, "ぞの": 64, "みしゅ": 41, "しりうす": 66}, "fullDate": "2025/7/3"}, {"id": 120, "date": "8/5", "time": "23", "opponent": "INE", "result": "勝", "total": 492, "scores": {"わみ": 148, "るみなす": 90, "かたな": 65, "まだら": 69, "ぞの": 91, "みしゅ": 62}, "fullDate": "2025/8/5"}, {"id": 121, "date": "8/6", "time": "22", "opponent": "JET", "result": "負", "total": 506, "scores": {"わみ": 106, "るみなす": 118, "かたな": 71, "まだら": 46, "ぞの": 62, "しりうす": 92}, "fullDate": "2025/8/6"}, {"id": 122, "date": "8/22", "time": "22", "opponent": "Yu", "result": "負", "total": 507, "scores": {"わみ": 111, "かたな": 90, "まだら": 62, "ぞの": 60, "えな": 45, "みしゅ": 50}, "fullDate": "2025/8/22"}, {"id": 123, "date": "9/21", "time": "23", "opponent": "即席", "result": "負", "total": 413, "scores": {"わみ": 89, "かたな": 87, "まだら": 79, "ぞの": 82, "えな": 68, "みしゅ": 35}, "fullDate": "2025/9/21"}, {"id": 124, "date": "2/16", "time": "23", "opponent": "STD", "result": "分", "total": 455, "scores": {"わみ": 115, "かたな": 94, "まだら": 98, "ぞの": 88, "えな": 38, "しりうす": 82}, "fullDate": "2026/2/16"}, {"id": 125, "date": "2/16", "time": "23", "opponent": "ergo", "result": "勝", "total": 492, "scores": {"わみ": 138, "かたな": 82, "まだら": 67, "ぞの": 79, "えな": 70, "みしゅ": 56}, "fullDate": "2026/2/16"}, {"id": 126, "date": "2/23", "time": "23", "opponent": "Pizz", "result": "勝", "total": 527, "scores": {"わみ": 123, "るみなす": 128, "かたな": 80, "まだら": 87, "ぞの": 83, "みしゅ": 59}, "fullDate": "2026/2/23"}, {"id": 127, "date": "4/10", "time": "23", "opponent": "ゲゲゲ", "result": "負", "total": 528, "scores": {"わみ": 114, "るみなす": 115, "かたな": 41, "まだら": 52, "ぞの": 69, "しりうす": 64}, "fullDate": "2026/4/10"}, {"id": 128, "date": "4/10", "time": "23", "opponent": "Hkg", "result": "負", "total": 475, "scores": {"わみ": 110, "るみなす": 114, "かたな": 61, "ぞの": 98, "えな": 50, "みしゅ": 46}, "fullDate": "2026/4/10"}, {"id": 129, "date": "4/10", "time": "22", "opponent": "EM", "result": "分", "total": 476, "scores": {"わみ": 132, "るみなす": 110, "かたな": 88, "まだら": 80, "ぞの": 73, "しりうす": 74}, "fullDate": "2026/4/10"}, {"id": 130, "date": "4/19", "time": "23", "opponent": "9L", "result": "勝", "total": 463, "scores": {"わみ": 104, "まだら": 75, "ぞの": 78, "みしゅ": 59, "しりうす": 87, "えな": 57}, "fullDate": "2026/4/19"}, {"id": 131, "date": "5/10", "time": "22", "opponent": "aiw", "result": "勝", "total": 402, "scores": {"わみ": 96, "まだら": 64, "ぞの": 71, "みしゅ": 44, "しりうす": 85, "えな": 49}, "fullDate": "2026/5/10"}, {"id": 132, "date": "5/10", "time": "22", "opponent": "dot", "result": "負", "total": 440, "scores": {"わみ": 125, "まだら": 57, "ぞの": 56, "みしゅ": 44, "しりうす": 93, "えな": 45}, "fullDate": "2026/5/10"}, {"id": 133, "date": "5/10", "time": "23", "opponent": "SQ", "result": "負", "total": 494, "scores": {"わみ": 134, "まだら": 67, "ぞの": 69, "みしゅ": 57, "えな": 84, "しりうす": 100}, "fullDate": "2026/5/10"}, {"id": 134, "date": "5/11", "time": "24", "opponent": "L&", "result": "負", "total": 500, "scores": {"わみ": 114, "まだら": 47, "ぞの": 72, "みしゅ": 40, "しりうす": 94, "えな": 64}, "fullDate": "2026/5/11"}, {"id": 135, "date": "5/11", "time": "23", "opponent": "BHA", "result": "負", "total": 487, "scores": {"わみ": 113, "かたな": 83, "まだら": 55, "ぞの": 81, "いっぷ": 68, "しりうす": 67}, "fullDate": "2026/5/11"}, {"id": 136, "date": "5/21", "time": "21", "opponent": "UUUM", "result": "負", "total": 451, "scores": {"わみ": 106, "かたな": 74, "まだら": 84, "ぞの": 75, "えな": 54, "みしゅ": 36}, "fullDate": "2026/5/21"}, {"id": 137, "date": "5/21", "time": "22", "opponent": "UUUM", "result": "勝", "total": 449, "scores": {"わみ": 113, "まだら": 102, "ぞの": 73, "えな": 63, "みしゅ": 58, "しりうす": 66}, "fullDate": "2026/5/21"}, {"id": 138, "date": "5/22", "time": "23", "opponent": "plu", "result": "勝", "total": 457, "scores": {"わみ": 107, "まだら": 79, "ぞの": 71, "えな": 70, "みしゅ": 61, "しりうす": 74}, "fullDate": "2026/5/22"}, {"id": 139, "date": "5/22", "time": "22", "opponent": "AGO", "result": "負", "total": 460, "scores": {"わみ": 95, "まだら": 54, "ぞの": 62, "えな": 59, "みしゅ": 39, "しりうす": 88}, "fullDate": "2026/5/22"}, {"id": 140, "date": "6/28", "time": "23", "opponent": "Syn", "result": "負", "total": 439, "scores": {"わみ": 94, "かたな": 83, "まだら": 83, "ぞの": 73, "えな": 62, "みしゅ": 44}, "fullDate": "2026/6/28"}, {"id": 141, "date": "7/7", "time": "22", "opponent": "DWC", "result": "負", "total": 447, "scores": {"わみ": 117, "かたな": 90, "まだら": 87, "ぞの": 53, "えな": 49, "みしゅ": 72}, "fullDate": "2026/7/7"}, {"id": 142, "date": "7/7", "time": "23", "opponent": "Bds", "result": "負", "total": 452, "scores": {"わみ": 111, "まだら": 88, "ぞの": 76, "えな": 59, "みしゅ": 60, "しりうす": 69}, "fullDate": "2026/7/7"}, {"id": 143, "date": "7/28", "time": "23", "opponent": "Syn", "result": "負", "total": 430, "scores": {"わみ": 114, "かたな": 101, "まだら": 88, "ぞの": 64, "えな": 86, "みしゅ": 38}, "fullDate": "2026/7/28"}, {"id": 144, "date": "8/16", "time": "24", "opponent": "Alloies", "result": "負", "total": 568, "scores": {"わみ": 138, "るみなす": 108, "かたな": 57, "まだら": 65, "ぞの": 48, "えな": 76}, "fullDate": "2026/8/16"}, {"id": 145, "date": "9/2", "time": "22", "opponent": "OtM", "result": "負", "total": 522, "scores": {"わみ": 121, "るみなす": 103, "まだら": 80, "ぞの": 97, "みしゅ": 58, "しりうす": 74}, "fullDate": "2026/9/2"}, {"id": 146, "date": "9/2", "time": "22", "opponent": "7s", "result": "負", "total": 541, "scores": {"わみ": 128, "まだら": 93, "ぞの": 73, "えな": 52, "みしゅ": 56, "しりうす": 72}, "fullDate": "2026/9/2"}, {"id": 147, "date": "9/3", "time": "23", "opponent": "BVV", "result": "勝", "total": 458, "scores": {"わみ": 109, "るみなす": 107, "まだら": 64, "ぞの": 76, "みしゅ": 43, "しりうす": 90}, "fullDate": "2026/9/3"}, {"id": 148, "date": "9/7", "time": "22", "opponent": "PF", "result": "勝", "total": 480, "scores": {"わみ": 121, "るみなす": 128, "かたな": 61, "ぞの": 59, "みしゅ": 47, "しりうす": 91}, "fullDate": "2026/9/7"}, {"id": 149, "date": "9/9", "time": "22", "opponent": "Pizz", "result": "勝", "total": 536, "scores": {"わみ": 116, "るみなす": 129, "まだら": 74, "ぞの": 85, "みしゅ": 46, "えな": 72}, "fullDate": "2026/9/9"}, {"id": 150, "date": "9/9", "time": "23", "opponent": "SQ", "result": "負", "total": 529, "scores": {"わみ": 143, "るみなす": 111, "まだら": 76, "ぞの": 87, "みしゅ": 58, "えな": 76}, "fullDate": "2026/9/9"}, {"id": 151, "date": "11/12", "time": "24", "opponent": "Syn", "result": "勝", "total": 504, "scores": {"わみ": 122, "るみなす": 92, "かたな": 83, "まだら": 89, "ぞの": 77, "みしゅ": 46}, "fullDate": "2026/11/12"}, {"id": 152, "date": "11/12", "time": "24", "opponent": "HRS", "result": "勝", "total": 473, "scores": {"わみ": 94, "るみなす": 100, "ぞの": 67, "えな": 66, "みしゅ": 67, "いっぷ": 57}, "fullDate": "2026/11/12"}, {"id": 153, "date": "11/19", "time": "22", "opponent": "Hkg", "result": "勝", "total": 499, "scores": {"わみ": 113, "るみなす": 99, "まだら": 88, "ぞの": 58, "みしゅ": 53, "しりうす": 88}, "fullDate": "2026/11/19"}, {"id": 154, "date": "11/23", "time": "22", "opponent": "SSS", "result": "負", "total": 505, "scores": {"わみ": 109, "まだら": 100, "ぞの": 71, "みしゅ": 52, "しりうす": 69, "るみなす": 99}, "fullDate": "2026/11/23"}, {"id": 155, "date": "11/29", "time": "23", "opponent": "F_a", "result": "勝", "total": 504, "scores": {"わみ": 110, "まだら": 74, "ぞの": 95, "みしゅ": 39, "しりうす": 74, "るみなす": 99}, "fullDate": "2026/11/29"}, {"id": 156, "date": "11/29", "time": "22", "opponent": "APY", "result": "負", "total": 462, "scores": {"わみ": 96, "ぞの": 76, "えな": 65, "みしゅ": 57, "しりうす": 72, "まだら": 89}, "fullDate": "2026/11/29"}, {"id": 157, "date": "12/6", "time": "23", "opponent": "SdC", "result": "勝", "total": 562, "scores": {"るみなす": 131, "ぞの": 79, "えな": 77, "みしゅ": 56, "しりうす": 90, "まだら": 88}, "fullDate": "2026/12/6"}, {"id": 158, "date": "12/6", "time": "23", "opponent": "TKD", "result": "勝", "total": 541, "scores": {"るみなす": 133, "ぞの": 98, "えな": 65, "しりうす": 91, "まだら": 100, "みしゅ": 56}, "fullDate": "2026/12/6"}]};
+
+    let selectedMember = "わみ";
+    let axisMode = "played"; // 'played' | 'all'
+    let chartInstance = null;
+
+    const memberSelect = document.getElementById("memberSelect");
+    const participationFilter = document.getElementById("participationFilter");
+    const resultFilter = document.getElementById("resultFilter");
+    const sortOrder = document.getElementById("sortOrder");
+    const modePlayedBtn = document.getElementById("modePlayedBtn");
+    const modeAllBtn = document.getElementById("modeAllBtn");
+
+    function initDropdown() {
+      RAW_DATA.members.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        if (name === selectedMember) opt.selected = true;
+        memberSelect.appendChild(opt);
+      });
+      const teamOpt = document.createElement("option");
+      teamOpt.value = "__TEAM__";
+      teamOpt.textContent = "チーム全体（合計得点）";
+      memberSelect.appendChild(teamOpt);
+    }
+
+    function getMemberData(member) {
+      const totalMatchesCount = RAW_DATA.matches.length;
+      if (member === "__TEAM__") {
+        const totals = RAW_DATA.matches.map(m => m.total);
+        const avg = (totals.reduce((a, b) => a + b, 0) / totals.length).toFixed(1);
+        const high = Math.max(...totals);
+        const low = Math.min(...totals);
+        const recent5 = totals.slice(-5);
+        const recentAvg = (recent5.reduce((a, b) => a + b, 0) / recent5.length).toFixed(1);
+        return {
+          name: "チーム全体",
+          isTeam: true,
+          avgScore: avg,
+          matches: totalMatchesCount,
+          participationRate: "100.0",
+          highScore: high,
+          lowScore: low,
+          winRate: RAW_DATA.summary.winRate.replace("%", ""),
+          wins: RAW_DATA.summary.wins,
+          losses: RAW_DATA.summary.losses,
+          draws: RAW_DATA.summary.draws,
+          recentAvg: recentAvg,
+          delta: (recentAvg - avg).toFixed(1)
+        };
+      }
+
+      const stat = RAW_DATA.memberStats.find(s => s.name === member);
+      const playedMatches = RAW_DATA.matches.filter(m => m.scores[member] !== undefined);
+      const scores = playedMatches.map(m => m.scores[member]);
+      const avg = stat ? stat.avgScore : (scores.reduce((a, b) => a + b, 0) / scores.length);
+      const recent5 = scores.slice(-5);
+      const recentAvg = recent5.length ? (recent5.reduce((a, b) => a + b, 0) / recent5.length) : 0;
+      const delta = (recentAvg - avg).toFixed(1);
+
+      return {
+        name: member,
+        isTeam: false,
+        avgScore: avg.toFixed(1),
+        matches: stat ? stat.matches : playedMatches.length,
+        participationRate: ((playedMatches.length / totalMatchesCount) * 100).toFixed(1),
+        highScore: stat ? stat.highScore : Math.max(...scores),
+        lowScore: stat ? stat.lowScore : Math.min(...scores),
+        winRate: stat ? stat.winRate.replace("%", "") : "0.0",
+        wins: stat ? stat.wins : 0,
+        losses: stat ? stat.losses : 0,
+        draws: stat ? stat.draws : 0,
+        recentAvg: recentAvg.toFixed(1),
+        delta
+      };
+    }
+
+    function renderKPIs(info) {
+      const deltaNum = parseFloat(info.delta);
+      const deltaBadge = deltaNum >= 0
+        ? `<span class="rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs font-semibold text-emerald-400">+${info.delta}</span>`
+        : `<span class="rounded bg-rose-500/15 px-1.5 py-0.5 text-xs font-semibold text-rose-400">${info.delta}</span>`;
+
+      const kpiHtml = `
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">${info.isTeam ? "チーム平均得点" : "平均得点"}</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl font-bold text-white sm:text-3xl">${info.avgScore}</span>
+            <span class="text-xs text-slate-400">pts</span>
+          </div>
+          <div class="mt-2 text-xs text-slate-400">12レース制 個人平均</div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">出場試合数</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl font-bold text-white sm:text-3xl">${info.matches}</span>
+            <span class="text-xs text-slate-400">/ ${RAW_DATA.matches.length}戦</span>
+          </div>
+          <div class="mt-2">
+            <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+              <span>出場率</span>
+              <span class="font-semibold text-indigo-300">${info.participationRate}%</span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div class="h-full rounded-full bg-indigo-500" style="width: ${info.participationRate}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">戦績・勝率</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span class="text-2xl font-bold text-white sm:text-3xl">${info.winRate}</span>
+            <span class="text-xs text-slate-400">%</span>
+          </div>
+          <div class="mt-2 flex items-center gap-2 text-xs font-medium">
+            <span class="text-emerald-400">${info.wins}勝</span>
+            <span class="text-rose-400">${info.losses}敗</span>
+            <span class="text-amber-400">${info.draws}分</span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4">
+          <div class="text-xs font-medium text-slate-400">最高 / 最低得点</div>
+          <div class="mt-1 flex items-baseline gap-2">
+            <span class="text-2xl font-bold text-emerald-400 sm:text-3xl">${info.highScore}</span>
+            <span class="text-slate-500">/</span>
+            <span class="text-lg font-bold text-rose-400 sm:text-xl">${info.lowScore}</span>
+          </div>
+          <div class="mt-2 text-xs text-slate-400">自己ベスト / ワースト</div>
+        </div>
+
+        <div class="glass-card col-span-2 rounded-2xl p-4 sm:col-span-1">
+          <div class="text-xs font-medium text-slate-400">直近5試合平均</div>
+          <div class="mt-1 flex items-center gap-2">
+            <span class="text-2xl font-bold text-white sm:text-3xl">${info.recentAvg}</span>
+            ${deltaBadge}
+          </div>
+          <div class="mt-2 text-xs text-slate-400">通算平均との比較</div>
+        </div>
+      `;
+      document.getElementById("kpiGrid").innerHTML = kpiHtml;
+    }
+
+    function getPointColor(result) {
+      if (result === "勝") return "#34d399"; // emerald-400
+      if (result === "負") return "#fb7185"; // rose-400
+      return "#fbbf24"; // amber-400
+    }
+
+    function renderChart(member, info) {
+      const ctx = document.getElementById("scoreChart").getContext("2d");
+      const isTeam = member === "__TEAM__";
+      document.getElementById("chartTitle").textContent = `${info.name} の得点推移グラフ`;
+
+      const sourceMatches = (isTeam || axisMode === "all")
+        ? RAW_DATA.matches
+        : RAW_DATA.matches.filter(m => m.scores[member] !== undefined);
+
+      const labels = sourceMatches.map(m => `${m.fullDate}`);
+      const values = sourceMatches.map(m => isTeam ? m.total : (m.scores[member] !== undefined ? m.scores[member] : null));
+      const pointColors = sourceMatches.map(m => getPointColor(m.result));
+      const avgValue = parseFloat(info.avgScore);
+      const avgLine = sourceMatches.map(() => avgValue);
+
+      if (chartInstance) {
+        chartInstance.destroy();
+      }
+
+      chartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: isTeam ? "チーム合計得点" : `${member} の得点`,
+              data: values,
+              borderColor: "#818cf8",
+              backgroundColor: "rgba(129, 140, 248, 0.12)",
+              borderWidth: 2,
+              tension: 0.25,
+              fill: true,
+              spanGaps: false,
+              pointRadius: sourceMatches.length > 90 ? 4 : 5,
+              pointHoverRadius: 8,
+              pointBackgroundColor: pointColors,
+              pointBorderColor: "#0f172a",
+              pointBorderWidth: 1.5,
+              pointHoverBorderColor: "#ffffff",
+              pointHoverBorderWidth: 2
+            },
+            {
+              label: `平均 (${info.avgScore}点)`,
+              data: avgLine,
+              borderColor: "rgba(148, 163, 184, 0.55)",
+              borderWidth: 1.5,
+              borderDash: [6, 6],
+              pointRadius: 0,
+              pointHoverRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: "nearest",
+            intersect: false,
+            axis: "x"
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: "rgba(15, 23, 42, 0.96)",
+              titleColor: "#f8fafc",
+              bodyColor: "#e2e8f0",
+              borderColor: "rgba(99, 102, 241, 0.5)",
+              borderWidth: 1,
+              padding: 12,
+              cornerRadius: 10,
+              displayColors: false,
+              filter: (tooltipItem) => tooltipItem.datasetIndex === 0 && tooltipItem.raw !== null,
+              callbacks: {
+                title: (items) => {
+                  if (!items.length) return "";
+                  const m = sourceMatches[items[0].dataIndex];
+                  return `📅 ${m.fullDate} (${m.time}時〜)  [No.${m.id}]`;
+                },
+                label: (item) => {
+                  const m = sourceMatches[item.dataIndex];
+                  const score = item.raw;
+                  const resultIcon = m.result === "勝" ? "🏆 勝ち" : (m.result === "負" ? "💀 負け" : "🤝 引き分け");
+                  const lines = [
+                    `🆚 対戦相手: ${m.opponent}`,
+                    `📊 勝敗結果: ${resultIcon}`
+                  ];
+                  if (isTeam) {
+                    lines.push(`🎯 チーム合計: ${m.total} 点`);
+                  } else {
+                    const share = ((score / m.total) * 100).toFixed(1);
+                    lines.push(`🎯 個人得点: ${score} 点（チーム貢献率 ${share}%）`);
+                    lines.push(`👥 チーム合計: ${m.total} 点`);
+                  }
+                  return lines;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: {
+                color: "rgba(51, 65, 85, 0.35)"
+              },
+              ticks: {
+                color: "#94a3b8",
+                maxTicksLimit: 12,
+                font: { size: 11 }
+              }
+            },
+            y: {
+              suggestedMin: isTeam ? 380 : 20,
+              suggestedMax: isTeam ? 620 : 170,
+              grid: {
+                color: "rgba(51, 65, 85, 0.35)"
+              },
+              ticks: {
+                color: "#94a3b8",
+                font: { size: 11 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTable(member) {
+      const isTeam = member === "__TEAM__";
+      const pFilter = isTeam ? "all" : participationFilter.value;
+      const rFilter = resultFilter.value;
+      const order = sortOrder.value;
+
+      participationFilter.disabled = isTeam;
+      document.getElementById("scoreColHeader").textContent = isTeam ? "チーム合計" : `${member} 得点`;
+
+      let filtered = RAW_DATA.matches.filter(m => {
+        if (!isTeam && pFilter === "played" && m.scores[member] === undefined) return false;
+        if (rFilter !== "all" && m.result !== rFilter) return false;
+        return true;
+      });
+
+      if (order === "desc") {
+        filtered = [...filtered].reverse();
+      }
+
+      document.getElementById("tableSubtitle").textContent =
+        `表示件数: ${filtered.length} 件（空欄は未出場）`;
+
+      const tbody = document.getElementById("matchTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">該当する試合データがありません</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const score = isTeam ? m.total : m.scores[member];
+        const isPlayed = isTeam || score !== undefined;
+
+        const badgeClass = m.result === "勝"
+          ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+          : (m.result === "負"
+            ? "bg-rose-500/15 text-rose-400 border-rose-500/30"
+            : "bg-amber-500/15 text-amber-400 border-amber-500/30");
+
+        const scoreCell = isPlayed
+          ? `<span class="font-bold text-white">${score}</span>`
+          : `<span class="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-500">未出場</span>`;
+
+        const rosterBadges = Object.entries(m.scores)
+          .sort((a, b) => b[1] - a[1])
+          .map(([pName, pScore]) => {
+            const highlight = (!isTeam && pName === member)
+              ? "bg-indigo-500/25 text-indigo-200 border-indigo-400/50 font-semibold"
+              : "bg-slate-800/90 text-slate-300 border-slate-700/70";
+            return `<span class="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] ${highlight}">${pName}: <span class="font-mono">${pScore}</span></span>`;
+          })
+          .join(" ");
+
+        return `
+          <tr class="transition hover:bg-slate-800/45 ${!isPlayed ? "opacity-60" : ""}">
+            <td class="whitespace-nowrap px-4 py-2.5 font-mono text-xs text-slate-400">#${m.id}</td>
+            <td class="whitespace-nowrap px-4 py-2.5 text-xs text-slate-200">${m.fullDate} <span class="text-slate-500">(${m.time}時)</span></td>
+            <td class="whitespace-nowrap px-4 py-2.5 font-medium text-white">${m.opponent}</td>
+            <td class="whitespace-nowrap px-4 py-2.5">
+              <span class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-bold ${badgeClass}">${m.result}</span>
+            </td>
+            <td class="whitespace-nowrap px-4 py-2.5 text-right font-mono">${scoreCell}</td>
+            <td class="whitespace-nowrap px-4 py-2.5 text-right font-mono text-xs text-slate-400">${m.total}</td>
+            <td class="px-4 py-2.5"><div class="flex flex-wrap gap-1">${rosterBadges}</div></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateAll() {
+      const info = getMemberData(selectedMember);
+      renderKPIs(info);
+      renderChart(selectedMember, info);
+      renderTable(selectedMember);
+    }
+
+    memberSelect.addEventListener("change", (e) => {
+      selectedMember = e.target.value;
+      updateAll();
+    });
+
+    participationFilter.addEventListener("change", () => renderTable(selectedMember));
+    resultFilter.addEventListener("change", () => renderTable(selectedMember));
+    sortOrder.addEventListener("change", () => renderTable(selectedMember));
+
+    modePlayedBtn.addEventListener("click", () => {
+      axisMode = "played";
+      modePlayedBtn.className = "rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white transition";
+      modeAllBtn.className = "rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white";
+      updateAll();
+    });
+
+    modeAllBtn.addEventListener("click", () => {
+      axisMode = "all";
+      modeAllBtn.className = "rounded-md bg-indigo-600 px-2.5 py-1 font-medium text-white transition";
+      modePlayedBtn.className = "rounded-md px-2.5 py-1 font-medium text-slate-400 transition hover:text-white";
+      updateAll();
+    });
+
+    initDropdown();
+    updateAll();
+  </script>
+</body>
+</html>
